@@ -143,11 +143,36 @@ Treated,Control
 
 Names must match the `experiment` column of the design exactly.
 
+#### Complex comparisons (`--comparison_type complex --contrast_file`, AFT only)
+
+With `--imputation_method AFT` you can instead define any linear contrast of conditions
+(e.g. one condition against the average of several, or an interaction). Give
+`--comparison_type complex` and a contrast table with **conditions in rows** and
+**comparison names in columns**; the values are the contrast weights:
+
+```csv
+condition,Treated_vs_Control,DrugA_vs_DrugB,Drugs_vs_Control
+Control,-1,0,-1
+Treated,1,0,0
+DrugA,0,1,0.5
+DrugB,0,-1,0.5
+```
+
+- The first column holds the condition names; its header is free. They must match the `experiment`
+  column of the design exactly. This is checked when the pipeline starts (against the design) and again
+  in the report (against the conditions present in the data).
+- Column headers are the comparison names used in the report and Excel sheets; they must be unique.
+- Weights must be numbers and sum to 0 in every comparison. Positive log2FC = higher in the
+  conditions with positive weights.
+- Conditions missing from the table get weight 0.
+- `--comparisons_file` is not used in this mode. With `--imputation_method ludovic` only
+  `--comparison_type simple` is allowed.
+
 ### 3.5 Optional files
 
 | File                       | Parameter                | Format                                              |
 |----------------------------|--------------------------|-----------------------------------------------------|
-| Proteins of interest       | `--highlight_genes_file` | Plain text, one gene symbol per line (e.g. `ALB`). Entry names (`ALBU_HUMAN`) or accessions (`P02768`) also work. These proteins get `Highlighted = Yes` in the report tables and Excel files. |
+| Proteins of interest       | `--highlight_genes_file` | Plain text, one gene symbol per line (e.g. `ALB`). Entry names (`ALBU_HUMAN`) or accessions (`P02768`) also work. These proteins get `Highlighted = Yes` in the report tables and Excel files. Without this file (or with an empty one) the `Highlighted` column is left out. |
 | Report logo                | `--logo_path`            | PNG image. The bundled `report/img/logo.png` can be used. |
 
 ---
@@ -205,6 +230,7 @@ Renders `report/run_msstats.Rmd` into `msstats_report.html`:
    - `--imputation_method ludovic` (default): each comparison is processed separately using only its two
      conditions, with its own PCA.
    - `--imputation_method AFT`: all samples are processed together and every comparison is tested in one model.
+     With `--comparison_type complex` the comparisons come from the contrast table (section 3.4).
 5. **Annotation** – each protein is matched to the FASTA to add `Protein_ID` (accession), `Protein_entry`,
    `Protein_name`, `Gene_name`, `Organism` and `Length`. Lookup order:
    entry name (`ALBU_HUMAN`) → accession → DIA-NN `protein_map.csv` → gene/accession reported by DIA-NN.
@@ -275,11 +301,13 @@ Defaults are in `nextflow.config`.
 
 | Parameter              | Default        | Description |
 |------------------------|----------------|-------------|
-| `comparisons_file`     | –              | Comparisons CSV (section 3.4). **Required.** |
+| `comparisons_file`     | –              | Comparisons CSV (section 3.4). **Required** with `comparison_type simple`. |
+| `comparison_type`      | `simple`       | `simple` (one-to-one comparisons from `comparisons_file`) or `complex` (contrast table from `contrast_file`). `complex` requires `imputation_method AFT`. |
+| `contrast_file`        | `''`           | Contrast table CSV (section 3.4): conditions in rows, comparison names in columns. **Required** with `comparison_type complex`. |
 | `rmd_template`         | –              | `report/run_msstats.Rmd`. **Required.** |
 | `scripts`              | –              | `report/scripts` directory. **Required.** |
 | `logo_path`            | –              | Logo image for the report, e.g. `report/img/logo.png`. **Required.** |
-| `highlight_genes_file` | `''`           | Optional list of proteins of interest (section 3.5); adds the `Highlighted` (Yes/No) column. |
+| `highlight_genes_file` | `''`           | Optional list of proteins of interest (section 3.5); adds the `Highlighted` (Yes/No) column; left out when not given or empty. |
 | `imputation_method`    | `ludovic`      | `ludovic` (each comparison processed separately) or `AFT` (all samples together). See section 4. |
 | `fdr_threshold`        | `0.05`         | Adjusted p-value cut-off for significance. |
 | `log2fc_threshold`     | `1`            | \|log2FC\| cut-off for significance: `1` = 2-fold, `0.585` = 1.5-fold, `2` = 4-fold. |
@@ -349,7 +377,7 @@ Keep `msstats_report.html` and `msstats_report_files/` together when moving or s
 |--------|---------|
 | `Protein` | Protein identifier from DIA-NN (entry name; protein groups joined by `;`) |
 | `Protein_ID`, `Protein_entry`, `Protein_name`, `Gene_name`, `Organism`, `Length` | Annotation from the FASTA |
-| `Highlighted` | `Yes` for proteins from `--highlight_genes_file`, otherwise `No` |
+| `Highlighted` | `Yes` for proteins from `--highlight_genes_file`, otherwise `No` (only when that file lists genes) |
 | `log2FC` | log2 fold change, `condition_A` vs `condition_B` |
 | `SE`, `Tvalue`, `DF` | Model statistics |
 | `pvalue`, `adj.pvalue` | Raw and Benjamini–Hochberg adjusted p-values |
@@ -363,7 +391,8 @@ Keep `msstats_report.html` and `msstats_report_files/` together when moving or s
 |---------|---------------|
 | `no Fr.N.Quantity columns in report.parquet` | The report was made without `--export-quant`. Re-run DIA-NN (the pipeline adds it), or add `--export-quant` to your own DIA-NN run. |
 | `no rows left after matching DIA-NN runs to the experimental design` | The `file` column must match the MS file names (extension does not matter). |
-| `Condition X not found in available conditions` | Names in `comparisons.csv` must match `experiment` in the design exactly (case, spaces). |
+| `Condition X not found in available conditions` | Names in `comparisons.csv` or the contrast table must match `experiment` in the design exactly (case, spaces). |
+| `Weights of comparison 'X' sum to ...` | Each column of the contrast table must sum to 0, e.g. `1, -0.5, -0.5`. |
 | Many proteins without `Gene_name` | The FASTA is not in UniProt format. The DIA-NN gene names from `protein_map.csv` are used where available. |
 | Container not found | Image names in `nextflow.config` vs files in `container_dir`; Singularity enabled. |
 | DIA-NN out of memory | Increase `--diann_ram`, or reduce `--diann_threads`. |

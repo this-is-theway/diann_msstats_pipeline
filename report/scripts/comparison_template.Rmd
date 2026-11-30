@@ -5,7 +5,10 @@ if (exists("main_wd") && !is.null(main_wd)) {
   setwd(main_wd)
 }
 
-conditions <- strsplit(comparison_name, "_vs_")[[1]]
+# Conditions on the positive / negative side of the contrast
+weights   <- contrast_mat[comparison_name, ]
+up_side   <- paste(names(weights)[weights > 0], collapse = ", ")
+down_side <- paste(names(weights)[weights < 0], collapse = ", ")
 
 # Prepare comparison data and plots
 comp_results <- prepare_comparison_results(
@@ -39,7 +42,7 @@ The volcano plot shows the relationship between statistical significance and fol
 comp_results$volcano_plot
 ```
 
-**Interpretation**: Points represent individual proteins. Red = upregulated (in `r conditions[1]`), Blue = downregulated (in `r conditions[1]`), Gray = not significant. Dashed lines indicate significance cutoffs (vertical: fold change, horizontal: adjusted p-value).
+**Interpretation**: Points represent individual proteins. Red = upregulated (higher in `r up_side` vs. `r down_side`), Blue = downregulated (lower in `r up_side` vs. `r down_side`), Gray = not significant. Dashed lines indicate significance cutoffs (vertical: fold change, horizontal: adjusted p-value).
 
 ### MA Plot
 
@@ -52,10 +55,10 @@ comp_results$ma_plot
 
 ### Results Table
 
-All quantified proteins with differential expression statistics. The **Significance** column marks proteins above thresholds (adj.p < `r comp_results$pvalue_cutoff`, |log2FC| > `r comp_results$log2fc_cutoff`). The **Highlighted** column is `Yes` for proteins from your list of genes of interest - choose `Yes` in its column filter to show only them. Use column filters to subset the table and update the plots above, or select points in the plots to highlight the corresponding rows.
+All quantified proteins with differential expression statistics. The **Significance** column marks proteins above thresholds (adj.p < `r comp_results$pvalue_cutoff`, |log2FC| > `r comp_results$log2fc_cutoff`). `r if (use_highlight) "The **Highlighted** column is **Yes** for proteins from your list of genes of interest - choose **Yes** in its column filter to show only them. "`Use column filters to subset the table and update the plots above, or select points in the plots to highlight the corresponding rows.
 
 ```{r echo=FALSE}
-DT::datatable(
+results_dt <- DT::datatable(
   comp_results$shared_data,
   rownames = FALSE,
   filter = "top",
@@ -84,12 +87,17 @@ DT::datatable(
     backgroundColor = styleEqual(c("Up", "Down", "NS"), c("#ffd7d7", "#d7e8ff", "#ffffff")),
     color           = styleEqual(c("Up", "Down", "NS"), c("#8b0000", "#00008b", "#555555")),
     fontWeight      = styleEqual(c("Up", "Down", "NS"), c("bold", "bold", "normal"))
-  ) %>%
-  formatStyle(
-    "Highlighted",
-    backgroundColor = styleEqual(c("Yes", "No"), c("#fff3b0", "#ffffff")),
-    fontWeight      = styleEqual(c("Yes", "No"), c("bold", "normal"))
   )
+
+if (use_highlight) {
+  results_dt <- results_dt %>%
+    formatStyle(
+      "Highlighted",
+      backgroundColor = styleEqual(c("Yes", "No"), c("#fff3b0", "#ffffff")),
+      fontWeight      = styleEqual(c("Yes", "No"), c("bold", "normal"))
+    )
+}
+results_dt
 ```
 
 ---

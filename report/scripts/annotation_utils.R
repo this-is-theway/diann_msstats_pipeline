@@ -108,9 +108,10 @@ annotate_protein_results <- function(results_list,
                     sum(!is.na(idx)), length(idx),
                     sum(is.na(idx) & !is.na(ann$Protein_ID))))
 
+    # Highlighted column only when proteins of interest were given
     hl <- if (exists("highlight_genes")) highlight_genes else character(0)
-    ann$Highlighted <- mark_highlighted(cbind(Protein = proteins, ann), hl)
     if (length(hl) > 0) {
+      ann$Highlighted <- mark_highlighted(cbind(Protein = proteins, ann), hl)
       message(sprintf("Highlighted %d proteins from %d listed genes",
                       sum(ann$Highlighted == "Yes"), length(hl)))
     }

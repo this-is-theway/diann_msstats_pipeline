@@ -101,7 +101,8 @@ prepare_comparison_results <- function(comparison_data, comparison_name,
     "<br>log2FC: ", round(comparison_data$log2FC, 3),
     "<br>adj.p: ", signif(comparison_data$adj.pvalue, 3),
     "<br>Status: ", comparison_data$Significance,
-    "<br>Highlighted: ", comparison_data$Highlighted
+    if ("Highlighted" %in% names(comparison_data))
+      paste0("<br>Highlighted: ", comparison_data$Highlighted)
   )
 
   # Build the SharedData dataframe: visible display cols first, then plot-only cols

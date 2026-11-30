@@ -20,7 +20,7 @@ process MSSTATS_REPORT {
     path rmd_template          // run_msstats.Rmd
     path scripts               // scripts/ directory (R scripts + comparison_template.Rmd)
     path logo_path
-    path comparisons_file      // comparisons.csv (condition_A, condition_B)
+    path comparisons_file      // comparisons.csv (condition_A, condition_B), or the contrast table with comparison_type 'complex'
     path highlight_genes_file  // genes_to_highlight.txt (optional, can be empty)
     path fasta
     path protein_map           // protein_map.csv from DIANN_TO_MSSTATS (can be empty)
@@ -48,6 +48,7 @@ process MSSTATS_REPORT {
             fasta_file           = '\$PWD/${fasta}',
             protein_map_file     = '\$PWD/${protein_map}',
             imputation_method    = '${params.imputation_method}',
+            comparison_type      = '${params.comparison_type}',
             pvalue_cutoff        = ${params.fdr_threshold},
             log2fc_cutoff        = ${params.log2fc_threshold},
             report_title         = '${params.report_title}',

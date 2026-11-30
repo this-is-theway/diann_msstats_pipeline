@@ -24,6 +24,7 @@ params:
   scripts_dir: "scripts"
   log_dir: "."
   imputation_method: "AFT"
+  comparison_type: "simple"
   pvalue_cutoff: 0.05
   log2fc_cutoff: 1
   report_title: "Proteomics Analysis Report"
@@ -144,9 +145,18 @@ protein_map_file    <- params$protein_map_file
 scripts_dir         <- params$scripts_dir
 log_dir             <- params$log_dir
 imputation_method   <- params$imputation_method
-pvalue_cutoff       <- params$pvalue_cutoff
+comparison_type     <- params$comparison_type
+pvalue_cutoff      <- params$pvalue_cutoff
 log2fc_cutoff       <- params$log2fc_cutoff
 fasta_source        <- params$fasta_source
+
+# Contrast-table comparisons are tested in one model across all samples: AFT only
+if (!comparison_type %in% c("simple", "complex")) {
+  stop("comparison_type must be 'simple' or 'complex'")
+}
+if (comparison_type == "complex" && imputation_method != "AFT") {
+  stop("comparison_type 'complex' is only available with imputation_method 'AFT'")
+}
 
 ```
 
@@ -266,14 +276,14 @@ print(pca_plot)
 
 ---
 
-# Differential Expression: One-to-One comparisons
+# Differential Expression: `r if (comparison_type == "complex") "Custom contrasts" else "One-to-One comparisons"`
 
-Differential expression analysis was performed to identify proteins with statistically significant abundance changes. 
+Differential expression analysis was performed to identify proteins with statistically significant abundance changes.
 
 **Statistical framework**
 
 - **Model** - Linear mixed-effects model accounting for biological and technical variation
-- **Fold Change** - Log2 ratio of mean abundances between conditions
+- **Fold Change** - `r if (comparison_type == "complex") "Weighted combination of log2 mean abundances defined by the contrast table (positive weights vs. negative weights)" else "Log2 ratio of mean abundances between conditions"`
 - **P-value** - Probability of observing the difference by chance
 - **Adjusted P-value** - Benjamini-Hochberg FDR correction for multiple testing
 - **Significance Thresholds** - adj.p-value < `r pvalue_cutoff`, |log2FC| > `r log2fc_cutoff`
@@ -289,15 +299,21 @@ if (file.exists(highlight_genes_file)) {
 } else {
       highlight_genes <- c()
 }
+# No genes listed (file empty or not given) -> no "Highlighted" column
+use_highlight <- length(highlight_genes) > 0
 
 if (imputation_method == "AFT") {
     source(file.path(scripts_dir, "04_differential.R"))
 }    
  
 
-# Get all comparison names
-comparisons_df <- read.csv(comparisons_file, stringsAsFactors = FALSE, sep = ",")
-comparison_names <- paste0(comparisons_df[[1]], "_vs_", comparisons_df[[2]])
+# Get all comparison names (AFT: rows of the contrast matrix built in 04_differential.R)
+if (imputation_method == "AFT") {
+  comparison_names <- rownames(contrast_mat)
+} else {
+  comparisons_df <- read.csv(comparisons_file, stringsAsFactors = FALSE, sep = ",")
+  comparison_names <- paste0(comparisons_df[[1]], "_vs_", comparisons_df[[2]])
+}
 
 
 

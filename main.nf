@@ -19,6 +19,7 @@ include { RAW_TO_MZML       } from './modules/diann'
 include { DIANN             } from './modules/diann'
 include { DIANN_TO_MSSTATS  } from './modules/diann'
 include { MSSTATS_REPORT    } from './modules/msstats'
+include { checkContrastFile } from './modules/utils'
 
 
 
@@ -40,7 +41,9 @@ workflow {
     input                : ${params.input}
     fasta                : ${params.fasta}
     experimental design  : ${params.experimental_design}
-    comparisons          : ${params.comparisons_file}
+    imputation           : ${params.imputation_method}
+    comparison type      : ${params.comparison_type}
+    comparisons          : ${params.comparison_type == 'complex' ? params.contrast_file : params.comparisons_file}
     outdir               : ${params.outdir}
     threads              : ${params.diann_threads}
     ram (GB)             : ${params.diann_ram}
@@ -67,7 +70,19 @@ workflow {
     if (!params.scripts) {
         error "Please specify R scripts directory with --scripts"
     }
-    if (!params.comparisons_file) {
+    if (!(params.comparison_type in ['simple', 'complex'])) {
+        error "--comparison_type must be 'simple' or 'complex' (got '${params.comparison_type}')"
+    }
+    if (params.comparison_type == 'complex') {
+        if (params.imputation_method != 'AFT') {
+            error "--comparison_type complex is only available with --imputation_method AFT"
+        }
+        if (!params.contrast_file) {
+            error "Please specify contrast table CSV with --contrast_file (required with --comparison_type complex)"
+        }
+        checkContrastFile(params.contrast_file, params.experimental_design)
+    }
+    else if (!params.comparisons_file) {
         error "Please specify comparisons CSV with --comparisons_file"
     }
 
@@ -80,7 +95,11 @@ workflow {
     rmd_ch          = channel.fromPath(params.rmd_template, checkIfExists: true)
     scripts_ch      = channel.fromPath(params.scripts, checkIfExists: true)
     logo_ch          = channel.fromPath(params.logo_path, checkIfExists: true)
-    comparisons_ch  = channel.fromPath(params.comparisons_file, checkIfExists: true)
+    // simple: comparisons.csv (condition_A, condition_B); complex: contrast table
+    comparisons_ch  = channel.fromPath(
+        params.comparison_type == 'complex' ? params.contrast_file : params.comparisons_file,
+        checkIfExists: true
+    )
 
     // Highlight genes file (optional — create empty file if not provided)
     highlight_ch = params.highlight_genes_file

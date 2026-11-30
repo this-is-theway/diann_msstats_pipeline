@@ -6,9 +6,10 @@ library(crosstalk)
 
 
 
-# Read the comparison file
-# Uses `comparisons_file` variable set by run_msstats.Rmd from params
-comparisons_df <- read.csv(comparisons_file, stringsAsFactors = FALSE, sep = ",")
+# Uses `comparisons_file` and `comparison_type` variables set by run_msstats.Rmd from params
+#   comparison_type "simple"  -> comparisons_file is comparisons.csv (condition_A, condition_B)
+#   comparison_type "complex" -> comparisons_file is a contrast table: conditions in rows,
+#                                comparison names in columns, contrast weights as values
 
 # Function to create contrast matrix from CSV file
 create_contrast_from_csv <- function(comparisons_df, conditions = NULL, 
@@ -76,8 +77,89 @@ create_contrast_from_csv <- function(comparisons_df, conditions = NULL,
 }
 
 
-contrast_mat <- create_contrast_from_csv(comparisons_df, 
-                                         annotation = metadata)
+# Function to create contrast matrix from a contrast table
+# (first column = condition names, other columns = comparison names, values = weights)
+create_contrast_from_table <- function(contrast_file, conditions) {
+
+      contrast_df <- read.csv(contrast_file, stringsAsFactors = FALSE,
+                              check.names = FALSE, colClasses = "character")
+
+      if (ncol(contrast_df) < 2 || nrow(contrast_df) < 1) {
+        stop("Contrast table must have a condition column followed by at least ",
+             "one comparison column, and at least one condition row")
+      }
+
+      conditions       <- sort(as.character(unique(conditions)))
+      table_conditions <- trimws(contrast_df[[1]])
+      comparison_names <- trimws(colnames(contrast_df)[-1])
+
+      # Comparison names (column headers) must be non-empty and unique
+      if (any(comparison_names == "") || anyDuplicated(comparison_names)) {
+        stop("Comparison names (column headers of the contrast table) must be non-empty and unique")
+      }
+
+      # Condition names (rows) must be non-empty, unique and present in the dataset
+      if (any(table_conditions == "")) {
+        stop("Contrast table contains an empty condition name")
+      }
+      if (anyDuplicated(table_conditions)) {
+        stop("Duplicated condition(s) in contrast table: ",
+             paste(unique(table_conditions[duplicated(table_conditions)]), collapse = ", "))
+      }
+      unknown <- setdiff(table_conditions, conditions)
+      if (length(unknown) > 0) {
+        stop("Condition(s) ", paste(unknown, collapse = ", "),
+             " from the contrast table not found in available conditions: ",
+             paste(conditions, collapse = ", "))
+      }
+      missing_conditions <- setdiff(conditions, table_conditions)
+      if (length(missing_conditions) > 0) {
+        message("Conditions not in the contrast table get weight 0: ",
+                paste(missing_conditions, collapse = ", "))
+      }
+
+      # Weights must be numeric
+      weights <- suppressWarnings(
+        apply(as.matrix(contrast_df[, -1, drop = FALSE]), 2, function(x) as.numeric(trimws(x)))
+      )
+      weights <- matrix(weights, nrow = length(table_conditions),
+                        dimnames = list(table_conditions, comparison_names))
+      if (anyNA(weights)) {
+        bad <- which(is.na(weights), arr.ind = TRUE)
+        stop("Empty or non-numeric contrast weight(s) at: ",
+             paste0(rownames(weights)[bad[, 1]], " / ", colnames(weights)[bad[, 2]],
+                    collapse = ", "))
+      }
+
+      # Contrast matrix for MSstats: comparisons in rows, all conditions in columns
+      contrast_matrix <- matrix(0, nrow = length(comparison_names), ncol = length(conditions),
+                                dimnames = list(comparison_names, conditions))
+      contrast_matrix[, table_conditions] <- t(weights)
+
+      # Each comparison needs non-zero weights summing to 0
+      for (comparison in comparison_names) {
+        w <- contrast_matrix[comparison, ]
+        if (all(w == 0)) {
+          stop("Comparison '", comparison, "' has only zero weights")
+        }
+        if (abs(sum(w)) > 1e-6) {
+          stop("Weights of comparison '", comparison, "' sum to ", signif(sum(w), 4),
+               "; they must sum to 0 (e.g. 1, -0.5, -0.5)")
+        }
+      }
+
+      return(contrast_matrix)
+}
+
+
+if (comparison_type == "complex") {
+  contrast_mat <- create_contrast_from_table(comparisons_file,
+                                             conditions = metadata$Condition)
+} else {
+  comparisons_df <- read.csv(comparisons_file, stringsAsFactors = FALSE, sep = ",")
+  contrast_mat <- create_contrast_from_csv(comparisons_df,
+                                           annotation = metadata)
+}
 
 test_results <- groupComparison(contrast.matrix = contrast_mat,
                                 data = summarized,
@@ -97,8 +179,8 @@ split_comparison_results <- function(test_results) {
         # Extract comparison results
         results_df <- test_results$ComparisonResult
         
-        # Get unique comparison labels
-        comparison_labels <- unique(results_df$Label)
+        # Get unique comparison labels (as character: a factor Label would index the list by level code)
+        comparison_labels <- as.character(unique(results_df$Label))
         
         # Split results into list of dataframes
         results_list <- list()
@@ -211,7 +293,8 @@ prepare_comparison_results <- function(comparison_data, comparison_name,
     "<br>log2FC: ", round(comparison_data$log2FC, 3),
     "<br>adj.p: ", signif(comparison_data$adj.pvalue, 3),
     "<br>Status: ", comparison_data$Significance,
-    "<br>Highlighted: ", comparison_data$Highlighted
+    if ("Highlighted" %in% names(comparison_data))
+      paste0("<br>Highlighted: ", comparison_data$Highlighted)
   )
 
   # Build the SharedData dataframe: visible display cols first, then plot-only cols
