@@ -19,8 +19,8 @@ From: debian:bookworm-slim
 # =============================================================================
 
 %arguments
-    DIANN_VERSION=2.3.2
-    DIANN_URL=https://github.com/vdemichev/DiaNN/releases/download/2.0/DIA-NN-2.3.2-Academia-Linux.zip
+    DIANN_VERSION=2.7.0
+    DIANN_URL=https://github.com/vdemichev/DiaNN/releases/download/2.0/DIA-NN-2.7.0-Academia-Linux.zip
     DOTNET_CHANNEL=8.0
 
 

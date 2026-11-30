@@ -5,6 +5,8 @@ if (exists("main_wd") && !is.null(main_wd)) {
   setwd(main_wd)
 }
 
+conditions <- strsplit(comparison_name, "_vs_")[[1]]
+
 # Prepare comparison data and plots
 comp_results <- prepare_comparison_results(
   comparison_data = annotated_results[[comparison_name]],
