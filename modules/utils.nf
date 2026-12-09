@@ -9,30 +9,32 @@
 // Early check of the contrast table (comparison_type 'complex') against the
 // experimental design, so a wrong condition name fails before the DIA-NN search.
 // The R report checks it again against the conditions present in the data.
-def checkContrastFile(contrast_path, design_path) {
-    def splitCsv = { line -> line.split(',', -1).collect { it.trim().replaceAll(/^"|"$/, '').trim() } }
+def splitCsvLine(String line) {
+    return line.split(',', -1).collect { it.trim().replaceAll(/^"|"$/, '').trim() }
+}
 
+def checkContrastFile(contrast_path, design_path) {
     def rows = file(contrast_path, checkIfExists: true).readLines().findAll { it.trim() }
     if (rows.size() < 2) {
         error "Contrast table ${contrast_path} must have a header and at least one condition row"
     }
-    def header      = splitCsv(rows[0])
+    def header      = splitCsvLine(rows[0])
     def comparisons = header.drop(1)
     if (!comparisons || comparisons.any { !it } || comparisons.toSet().size() != comparisons.size()) {
         error "Contrast table ${contrast_path}: the header must be a condition column followed by unique, non-empty comparison names"
     }
 
     def design = file(design_path, checkIfExists: true).readLines().findAll { it.trim() }
-    def exp_idx = splitCsv(design[0])*.toLowerCase().indexOf('experiment')
+    def exp_idx = splitCsvLine(design[0])*.toLowerCase().indexOf('experiment')
     if (exp_idx < 0) {
         error "Experimental design ${design_path} is missing column 'experiment'"
     }
-    def design_conditions = design.drop(1).collect { splitCsv(it)[exp_idx] }.findAll { it }.unique()
+    def design_conditions = design.drop(1).collect { splitCsvLine(it)[exp_idx] }.findAll { it }.unique()
 
     def sums = [0.0d] * comparisons.size()
     def table_conditions = []
     rows.drop(1).each { line ->
-        def cells     = splitCsv(line)
+        def cells     = splitCsvLine(line)
         def condition = cells[0]
         if (!condition) {
             error "Contrast table ${contrast_path}: empty condition name in row '${line}'"

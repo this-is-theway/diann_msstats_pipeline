@@ -292,15 +292,16 @@ prepare_comparison_results <- function(comparison_data, comparison_name,
     "<br>Protein: ", comparison_data$Protein,
     "<br>log2FC: ", round(comparison_data$log2FC, 3),
     "<br>adj.p: ", signif(comparison_data$adj.pvalue, 3),
+    "<br>meanLog2Intensity: ", signif(comparison_data$meanLog2Intensity, 3),
     "<br>Status: ", comparison_data$Significance,
     if ("Highlighted" %in% names(comparison_data))
       paste0("<br>Highlighted: ", comparison_data$Highlighted)
   )
 
   # Build the SharedData dataframe: visible display cols first, then plot-only cols
-  display_cols <- c("Protein", "Protein_ID", "Gene_name", 
-                    "log2FC", "pvalue", "adj.pvalue", "Highlighted", "Significance")
-  plot_cols    <- c("neg_log_pvalue", "meanLog2Intensity", "hover_text")
+  display_cols <- c("Protein", "Gene_name", "Protein_name",
+                    "log2FC", "adj.pvalue", "meanLog2Intensity", "Highlighted", "Significance")
+  plot_cols    <- c("neg_log_pvalue", "hover_text")
   keep_cols    <- c(intersect(display_cols, names(comparison_data)), plot_cols)
   sd_data      <- comparison_data[, keep_cols, drop = FALSE]
 

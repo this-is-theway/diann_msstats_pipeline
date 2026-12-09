@@ -102,13 +102,13 @@ workflow {
     )
 
     // Highlight genes file (optional — create empty file if not provided)
-    highlight_ch = params.highlight_genes_file
-        ? channel.fromPath(params.highlight_genes_file, checkIfExists: true)
-        : channel.of(file("NO_HIGHLIGHT")).map { file -> 
-            def f = file("${workDir}/empty_highlights.txt")
-            f.text = ""
-            return f
-        }
+    if (params.highlight_genes_file) {
+        highlight_ch = channel.fromPath(params.highlight_genes_file, checkIfExists: true)
+    } else {
+        def empty_highlights = file("${workDir}/empty_highlights.txt")
+        empty_highlights.text = ""
+        highlight_ch = channel.value(empty_highlights)
+    }
     fasta_ch    = channel.fromPath(params.fasta, checkIfExists: true)
 
     

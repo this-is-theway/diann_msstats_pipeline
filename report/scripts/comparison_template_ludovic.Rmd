@@ -169,7 +169,7 @@ results_dt <- DT::datatable(
 ) %>%
   formatSignif(
     columns = intersect(
-      c("log2FC", "SE", "pvalue", "adj.pvalue"),
+      c("log2FC", "SE", "pvalue", "adj.pvalue", "meanLog2Intensity"),
       names(comp_results$shared_data$origData())
     ),
     digits = 3

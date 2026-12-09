@@ -6,7 +6,7 @@ summarized = dataProcess(
   msstats_format,
   logTrans = 2,
   normalization = "equalizeMedians",
-  featureSubset = "all",
+  featureSubset = "topN",
   n_top_feature = 10,
   min_feature_count = 2,
   remove_uninformative_feature_outlier = FALSE,
@@ -15,7 +15,7 @@ summarized = dataProcess(
   censoredInt = "NA",
   imputation_method = "AFT",
   MBimpute = TRUE,
-  numberOfCores = 4,
+  numberOfCores = 20,
   use_log_file = TRUE,
   append = FALSE,
   log_file_path = file.path(log_dir, "MSstats_preprocessing.log")

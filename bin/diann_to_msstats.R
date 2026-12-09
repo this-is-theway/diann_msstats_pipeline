@@ -79,7 +79,7 @@ read_design <- function(path) {
   annot <- data.frame(
     Run          = run,
     Condition    = cond,
-    BioReplicate = ifelse(rep != "", paste(cond, rep, sep = "_"), run),
+    BioReplicate = ifelse(rep != "", rep, run),
     stringsAsFactors = FALSE
   )
   if (anyDuplicated(annot$Run)) {
